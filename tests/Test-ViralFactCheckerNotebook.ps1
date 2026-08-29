@@ -76,7 +76,7 @@ if ($Stage -eq "Complete") {
     foreach ($claim in @(
         "The Great Wall of China is visible from the Moon.",
         "Lightning never strikes the same place twice.",
-        "Water always boils at exactly 100°C.",
+        "Water always boils at exactly 100$([char]0x00B0)C.",
         "Eating carrots gives people exceptional night vision.",
         "Python was created by Guido van Rossum."
     )) {
