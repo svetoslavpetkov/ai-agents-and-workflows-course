@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Create `ViralFactChecker.ipynb` in the workspace root.
-- Do not modify `Base_Notebook.ipynb`; its pre-implementation SHA-256 is `7F273BFBC457971CE5360536F96DA28A2D2C4F07BF494A3B1C00EA4D81789880`.
+- Do not modify `Base_Notebook.ipynb`; its Git blob hash is `2489462bebb6c4f2cf779504f961534673f4559c`, which remains stable across Git line-ending conversion.
 - Reuse the first two base cells, removing only LangSmith-specific import and environment lines from cell 2.
 - Do not include any LangSmith integration or require a LangSmith API key.
 - Read `OPENAI_API_KEY` from Colab Secrets, with the base notebook's local `.env` fallback retained.
@@ -43,7 +43,7 @@
 
 - [ ] **Step 1: Write the staged failing contract verifier**
 
-Create a PowerShell script accepting `Foundation`, `Workflow`, or `Complete`. It must parse both notebooks with `ConvertFrom-Json`, calculate the base SHA-256, compare the copied first cell, filter these four LangSmith-specific statements from the expected second-cell source, and reject any remaining `LANGSMITH` or `LangSmith` text:
+Create a PowerShell script accepting `Foundation`, `Workflow`, or `Complete`. It must parse both notebooks with `ConvertFrom-Json`, calculate the base Git blob hash, compare the copied first cell, filter these five LangSmith-specific statements from the expected second-cell source, and reject any remaining `LANGSMITH` or `LangSmith` text:
 
 ```powershell
 param(
@@ -55,14 +55,14 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $basePath = Join-Path $root "Base_Notebook.ipynb"
 $targetPath = Join-Path $root "ViralFactChecker.ipynb"
-$expectedBaseHash = "7F273BFBC457971CE5360536F96DA28A2D2C4F07BF494A3B1C00EA4D81789880"
+$expectedBaseGitHash = "2489462bebb6c4f2cf779504f961534673f4559c"
 
 function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "ASSERTION FAILED: $Message" }
 }
 
 Assert-True (Test-Path -LiteralPath $targetPath) "ViralFactChecker.ipynb must exist"
-Assert-True ((Get-FileHash -Algorithm SHA256 -LiteralPath $basePath).Hash -eq $expectedBaseHash) "Base_Notebook.ipynb changed"
+Assert-True ((git -C $root hash-object $basePath) -eq $expectedBaseGitHash) "Base_Notebook.ipynb changed"
 
 $base = Get-Content -Raw -Encoding UTF8 -LiteralPath $basePath | ConvertFrom-Json
 $targetRaw = Get-Content -Raw -Encoding UTF8 -LiteralPath $targetPath
@@ -73,6 +73,7 @@ Assert-True ($baseCell1 -ceq $targetCell1) "Cell 1 must match the base source ex
 
 $remove = @(
     'from langsmith import Client as LangSmithClient',
+    'from langsmith.evaluation import evaluate',
     'os.environ["LANGSMITH_TRACING"] = "true"',
     'os.environ["LANGSMITH_API_KEY"] = get_secret("LANGSMITH_API_KEY")',
     'os.environ["LANGSMITH_PROJECT"] = "Travel Consultant"'
@@ -125,7 +126,7 @@ Expected: failure stating that `ViralFactChecker.ipynb` must exist.
 
 - [ ] **Step 3: Create the notebook foundation**
 
-Create a valid nbformat 4.5 JSON notebook. Copy base cell 1 exactly. Copy base cell 2 after removing only the four LangSmith statements enumerated by the verifier. Add these cells after the copied cells:
+Create a valid nbformat 4.5 JSON notebook. Copy base cell 1 exactly. Copy base cell 2 after removing only the five LangSmith statements enumerated by the verifier. Add these cells after the copied cells:
 
 ```python
 !pip install -q -U ddgs
@@ -210,10 +211,11 @@ Expected: `PASS: Foundation notebook contract`.
 Run:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Base_Notebook.ipynb, .\ViralFactChecker.ipynb
+git hash-object .\Base_Notebook.ipynb
+Get-FileHash -Algorithm SHA256 .\ViralFactChecker.ipynb
 ```
 
-Expected: the base hash remains `7F273...9880`; record the generated notebook hash in the execution log.
+Expected: the base Git blob remains `2489462bebb6c4f2cf779504f961534673f4559c`; record the generated notebook SHA-256 in the execution log.
 
 ---
 
@@ -409,7 +411,8 @@ Run:
 $base = Get-Content -Raw -Encoding UTF8 .\Base_Notebook.ipynb | ConvertFrom-Json
 $target = Get-Content -Raw -Encoding UTF8 .\ViralFactChecker.ipynb | ConvertFrom-Json
 "Base cells: $($base.cells.Count); target cells: $($target.cells.Count); nbformat: $($target.nbformat).$($target.nbformat_minor)"
-Get-FileHash -Algorithm SHA256 .\Base_Notebook.ipynb, .\ViralFactChecker.ipynb
+git hash-object .\Base_Notebook.ipynb
+Get-FileHash -Algorithm SHA256 .\ViralFactChecker.ipynb
 ```
 
 Expected: both files parse; target reports nbformat 4.5; the base hash remains unchanged.
@@ -449,10 +452,10 @@ Extract every code cell except shell-command cells beginning with `!`, concatena
 
 ```powershell
 Select-String -Path .\ViralFactChecker.ipynb -Pattern 'sk-[A-Za-z0-9_-]{16,}|LANGSMITH' -CaseSensitive:$false
-(Get-FileHash -Algorithm SHA256 .\Base_Notebook.ipynb).Hash
+git hash-object .\Base_Notebook.ipynb
 ```
 
-Expected: no secret or LangSmith matches; base hash remains `7F273BFBC457971CE5360536F96DA28A2D2C4F07BF494A3B1C00EA4D81789880`.
+Expected: no secret or LangSmith matches; the base Git blob remains `2489462bebb6c4f2cf779504f961534673f4559c`.
 
 - [ ] **Step 4: Report the result**
 
