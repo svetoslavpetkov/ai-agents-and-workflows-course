@@ -41,7 +41,7 @@ $markers = @{
     Tools = @("def search_wikipedia", "def search_web", "def score_quiz", "def calculate_progress")
     Agents = @("curriculum_agent = create_agent(", "resource_agent = create_agent(", "quiz_agent = create_agent(")
     Workflow = @("class LearningQuestState", "def review_plan", "def await_answers", "StateGraph(LearningQuestState)", "InMemorySaver()", "interrupt(", "Command(resume=", "def execute_workflow(user_request: str)")
-    Complete = @("def export_progress", "def import_progress", "TEST_CASES", '"decision": "revise"')
+    Complete = @("def export_progress", "def import_progress")
 }
 $orderedStages = @("Tools", "Agents", "Workflow", "Complete")
 foreach ($requiredStage in $orderedStages) {
@@ -49,6 +49,21 @@ foreach ($requiredStage in $orderedStages) {
         foreach ($marker in $markers[$requiredStage]) {
             Assert-True ($allSource.Contains($marker)) "Missing $requiredStage marker: $marker"
         }
+    }
+}
+
+if ($Stage -eq "Complete") {
+    foreach ($request in @(
+        "Teach me Python basics so I can write my first script.",
+        "Help me master SQL joins for analytics work.",
+        "Teach me defensive cybersecurity fundamentals.",
+        "Improve my English grammar, especially articles.",
+        "Teach me machine-learning classification; I already know Python."
+    )) {
+        Assert-True ($allSource.Contains($request)) "Missing test request: $request"
+    }
+    foreach ($marker in @("build_demo_answers", "export_progress(", "import_progress(", '"decision": "approve"', '"decision": "revise"')) {
+        Assert-True ($allSource.Contains($marker)) "Missing demonstration marker: $marker"
     }
 }
 
