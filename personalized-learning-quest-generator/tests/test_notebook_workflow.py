@@ -386,6 +386,45 @@ class NotebookWorkflowTests(unittest.TestCase):
             "completion_percentage": 100.0,
         })
 
+    def test_compiled_graph_has_all_lifecycle_nodes_and_a_checkpointer(self):
+        graph = self.ns["learning_quest_graph"]
+        graph_nodes = set(graph.get_graph().nodes)
+        self.assertTrue({
+            "create_curriculum", "review_plan", "prepare_lesson", "create_quiz",
+            "await_answers", "grade_answers", "update_progress", "complete_quest",
+        }.issubset(graph_nodes))
+        self.assertIsNotNone(graph.checkpointer)
+
+    def test_execute_workflow_returns_plan_review_envelope(self):
+        graph = MagicMock()
+        graph.invoke.return_value = {
+            "__interrupt__": (MagicMock(value={"kind": "plan_review"}),),
+        }
+        with patch.dict(self.ns, {"learning_quest_graph": graph}):
+            result = self.ns["execute_workflow"]("Learn SQL")
+
+        self.assertEqual(result["status"], "awaiting_plan_review")
+        self.assertTrue(result["thread_id"].startswith("quest-"))
+        self.assertEqual(result["interrupt"]["kind"], "plan_review")
+        graph.invoke.assert_called_once()
+
+    def test_resume_workflow_validates_and_returns_answer_envelope(self):
+        graph = MagicMock()
+        graph.get_state.return_value = MagicMock(values={"quest_id": "quest-1"})
+        graph.invoke.return_value = {
+            "__interrupt__": (MagicMock(value={"kind": "lesson_quiz"}),),
+        }
+        with patch.dict(self.ns, {"learning_quest_graph": graph}):
+            result = self.ns["resume_workflow"](" quest-1 ", {"answers": {}})
+
+        self.assertEqual(result["status"], "awaiting_answers")
+        self.assertEqual(result["thread_id"], "quest-1")
+        self.assertEqual(graph.invoke.call_args.args[0].resume, {"answers": {}})
+        with self.assertRaises(ValueError):
+            self.ns["resume_workflow"](" ", {})
+        with self.assertRaises(TypeError):
+            self.ns["resume_workflow"]("quest-1", [])
+
 
 if __name__ == "__main__":
     unittest.main()
