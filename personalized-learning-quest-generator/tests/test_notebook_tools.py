@@ -83,6 +83,53 @@ class NotebookToolsTests(unittest.TestCase):
         self.assertEqual(result["possible_points"], 0.0)
         self.assertEqual(result["percentage"], 0.0)
 
+    def test_curriculum_plan_rejects_fewer_than_three_lessons(self):
+        lesson = {"lesson_id": "one", "topic": "Topic", "objective": "Learn it", "key_concepts": ["one", "two"]}
+        with self.assertRaises(ValueError):
+            self.ns["CurriculumPlan"](
+                title="Too short", subject="Test", learning_goal="Test bounds", starting_level="easy",
+                lessons=[lesson, lesson],
+            )
+
+    def test_curriculum_plan_rejects_more_than_ten_lessons(self):
+        lesson = {"lesson_id": "one", "topic": "Topic", "objective": "Learn it", "key_concepts": ["one", "two"]}
+        with self.assertRaises(ValueError):
+            self.ns["CurriculumPlan"](
+                title="Too long", subject="Test", learning_goal="Test bounds", starting_level="easy",
+                lessons=[lesson] * 11,
+            )
+
+    def test_quiz_question_rejects_multiple_choice_answer_outside_its_options(self):
+        with self.assertRaises(ValueError):
+            self.ns["QuizQuestion"](
+                question_id="q1", kind="multiple_choice", prompt="Choose", options={"A": "One"},
+                correct_answer="B", points=1, explanation="A is the only option.",
+            )
+
+    def test_quiz_question_rejects_short_answer_without_required_concepts(self):
+        with self.assertRaises(ValueError):
+            self.ns["QuizQuestion"](
+                question_id="q1", kind="short_answer", prompt="Explain", points=1,
+                explanation="An explanation needs concepts.",
+            )
+
+    def test_learning_profile_rejects_unknown_schema_version(self):
+        curriculum = {
+            "title": "Valid plan", "subject": "Test", "learning_goal": "Validate profiles", "starting_level": "easy",
+            "lessons": [
+                {"lesson_id": "one", "topic": "One", "objective": "Learn one", "key_concepts": ["one", "two"]},
+                {"lesson_id": "two", "topic": "Two", "objective": "Learn two", "key_concepts": ["two", "three"]},
+                {"lesson_id": "three", "topic": "Three", "objective": "Learn three", "key_concepts": ["three", "four"]},
+            ],
+        }
+        with self.assertRaises(ValueError):
+            self.ns["LearningProfile"](
+                schema_version=2, quest_id="quest", exported_at="2026-08-30T00:00:00+00:00",
+                subject="Test", learning_goal="Validate profiles", starting_level="easy", curriculum=curriculum,
+                current_lesson_index=0, completed_topics=[], score_history=[], weak_areas=[],
+                lessons_needing_review=[], preferred_difficulty="easy", current_difficulty="easy",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
