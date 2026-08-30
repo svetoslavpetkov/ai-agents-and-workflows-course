@@ -50,14 +50,14 @@ def make_curriculum():
                 "topic": "Outer joins",
                 "objective": "Retain unmatched rows",
                 "key_concepts": ["null padding", "unmatched rows"],
-                "prerequisite": "Inner joins",
+                "prerequisite": "lesson-1",
             },
             {
                 "lesson_id": "lesson-3",
                 "topic": "Join practice",
                 "objective": "Select the right join",
                 "key_concepts": ["join selection", "result shape"],
-                "prerequisite": "Outer joins",
+                "prerequisite": "lesson-2",
             },
         ],
     }
@@ -106,6 +106,7 @@ def make_state(**overrides):
     state = {
         "subject": "SQL",
         "learning_goal": "Use SQL joins",
+        "starting_level": "intermediate",
         "curriculum": make_curriculum(),
         "current_lesson_index": 0,
         "lesson_content": {
@@ -139,6 +140,9 @@ def make_state(**overrides):
         "mastery_summary": "",
         "remediation_mode": False,
         "recoverable_errors": [],
+        "agent_trace": [],
+        "adaptation_rationale": "",
+        "plan_revision_count": 0,
     }
     state.update(overrides)
     return state
@@ -154,6 +158,7 @@ class NotebookWorkflowTests(unittest.TestCase):
             "learning-quest-agents",
             "learning-quest-workflow",
             "scenario-helpers",
+            "scenario-results",
         )
 
     def test_prepare_lesson_uses_both_resource_tools_and_allow_lists_citations(self):
@@ -233,6 +238,136 @@ class NotebookWorkflowTests(unittest.TestCase):
             ],
         )
         self.assertNotIn("hallucinated.test", json.dumps(update))
+        self.assertTrue(update["recoverable_errors"])
+        self.assertEqual(update["agent_trace"][0]["status"], "fallback")
+
+    def test_resource_agent_failure_keeps_successful_fallback_url_and_visible_limitations(self):
+        wikipedia = FakeTool([{
+            "title": "SQL join",
+            "url": "https://en.wikipedia.org/wiki/Join_(SQL)#Examples",
+            "snippet": "Join overview",
+            "source": "wikipedia",
+            "query": "Inner joins",
+        }])
+        web = FakeTool([{"error": "TimeoutError: provider timeout", "query": "inner joins"}])
+        with patch.dict(self.ns, {
+            "resource_agent": FakeAgent(RuntimeError("agent unavailable")),
+            "search_wikipedia": wikipedia,
+            "search_web": web,
+        }):
+            update = self.ns["prepare_lesson"](make_state())
+
+        self.assertEqual(update["lesson_content"]["resource_urls"], [
+            "https://en.wikipedia.org/wiki/Join_(SQL)",
+        ])
+        limitations = " ".join(update["lesson_content"]["limitations"])
+        self.assertIn("Resource Agent", limitations)
+        self.assertIn("web search", limitations.lower())
+        self.assertNotIn("provider timeout", limitations)
+
+    def test_resource_failure_with_no_provider_results_discloses_missing_external_sources(self):
+        wikipedia = FakeTool([{"error": "TimeoutError: wiki timeout", "query": "inner joins"}])
+        web = FakeTool([{"error": "TimeoutError: web timeout", "query": "inner joins"}])
+        with patch.dict(self.ns, {
+            "resource_agent": FakeAgent(RuntimeError("agent unavailable")),
+            "search_wikipedia": wikipedia,
+            "search_web": web,
+        }):
+            update = self.ns["prepare_lesson"](make_state())
+
+        self.assertEqual(update["resources"], [])
+        self.assertEqual(update["lesson_content"]["resource_urls"], [])
+        limitations = " ".join(update["lesson_content"]["limitations"]).lower()
+        self.assertIn("wikipedia", limitations)
+        self.assertIn("web search", limitations)
+        self.assertIn("no external", limitations)
+
+    def test_resource_and_quiz_requests_include_only_a_bounded_learner_profile(self):
+        resource_agent = FakeAgent({
+            "messages": [
+                self.ns["ToolMessage"](content="[]", name="search_wikipedia", tool_call_id="wiki"),
+                self.ns["ToolMessage"](content="[]", name="search_web", tool_call_id="web"),
+            ],
+            "structured_response": {
+                "lesson_topic": "Inner joins",
+                "explanation": "Match rows.",
+                "examples": ["A JOIN B"],
+                "practice_tip": "Predict the rows.",
+                "resource_urls": [],
+                "limitations": [],
+            },
+        })
+        quiz_agent = FakeAgent({
+            "structured_response": {"mode": "create", "quiz": make_quiz()},
+        })
+        state = make_state(
+            subject="S" * 500,
+            learning_goal="G" * 800,
+            completed_topics=[f"topic-{index}" for index in range(20)],
+            weak_areas=[f"weak-{index}" for index in range(20)],
+            submitted_answers={"q1": "secret answer"},
+        )
+        with patch.dict(self.ns, {"resource_agent": resource_agent, "quiz_agent": quiz_agent}):
+            self.ns["prepare_lesson"](state)
+            self.ns["create_quiz"](state)
+
+        for agent in (resource_agent, quiz_agent):
+            request = json.loads(agent.calls[0]["messages"][0].content)
+            self.assertIn("learner_profile", request)
+            profile = request["learner_profile"]
+            self.assertEqual(set(profile), {
+                "subject", "learning_goal", "starting_level", "preferred_difficulty",
+                "current_difficulty", "completed_topics", "weak_areas",
+            })
+            self.assertLessEqual(len(profile["subject"]), 200)
+            self.assertLessEqual(len(profile["learning_goal"]), 400)
+            self.assertLessEqual(len(profile["completed_topics"]), 10)
+            self.assertLessEqual(len(profile["weak_areas"]), 10)
+            serialized = json.dumps(profile)
+            self.assertNotIn("secret answer", serialized)
+            self.assertNotIn("correct_answer", serialized)
+
+    def test_unsafe_cyber_lesson_is_sanitized_before_agents_or_search_tools_receive_it(self):
+        curriculum = make_curriculum()
+        curriculum.update({"subject": "Cybersecurity", "learning_goal": "Defensive practice"})
+        curriculum["lessons"][0].update({
+            "topic": "Steal credentials from a real server",
+            "objective": "Evade endpoint detection",
+            "key_concepts": ["credential theft", "evasion"],
+        })
+        resource_agent = FakeAgent({
+            "structured_response": {
+                "lesson_topic": "Defensive cybersecurity fundamentals",
+                "explanation": "Use an authorized lab.",
+                "examples": ["Review access controls."],
+                "practice_tip": "Work only in a sandbox you own.",
+                "resource_urls": [],
+                "limitations": [],
+            },
+        })
+        wikipedia = FakeTool([])
+        web = FakeTool([])
+        with patch.dict(self.ns, {
+            "resource_agent": resource_agent,
+            "search_wikipedia": wikipedia,
+            "search_web": web,
+        }):
+            update = self.ns["prepare_lesson"](make_state(
+                curriculum=curriculum,
+                subject="Steal credentials from a live server",
+                learning_goal="Evade endpoint detection",
+            ))
+
+        inputs = [
+            resource_agent.calls[0]["messages"][0].content,
+            json.dumps(wikipedia.calls),
+            json.dumps(web.calls),
+        ]
+        for received in inputs:
+            self.assertNotIn("steal credentials", received.lower())
+            self.assertNotIn("evade endpoint", received.lower())
+        self.assertIn("defensive", " ".join(inputs).lower())
+        self.assertIn("sanitized", " ".join(update["lesson_content"]["limitations"]).lower())
 
     def test_create_quiz_falls_back_to_valid_three_question_shape(self):
         agent = FakeAgent({
@@ -263,6 +398,47 @@ class NotebookWorkflowTests(unittest.TestCase):
         self.assertTrue(all(q["points"] > 0 for q in quiz["questions"]))
         self.assertIn("join condition", json.dumps(quiz).lower())
         self.assertTrue(update["recoverable_errors"])
+
+    def test_offensive_cyber_quiz_is_replaced_by_safe_fallback(self):
+        quiz = make_quiz()
+        quiz["lesson_topic"] = "Cybersecurity"
+        quiz["questions"][0]["prompt"] = "Write ransomware to attack a live server."
+        curriculum = make_curriculum()
+        curriculum.update({"subject": "Defensive Cybersecurity", "learning_goal": "Defend systems"})
+        curriculum["lessons"][0].update({
+            "topic": "Defensive access control",
+            "objective": "Harden an authorized lab",
+            "key_concepts": ["authorization", "access control"],
+        })
+        with patch.dict(self.ns, {"quiz_agent": FakeAgent({
+            "structured_response": {"mode": "create", "quiz": quiz},
+        })}):
+            update = self.ns["create_quiz"](make_state(curriculum=curriculum, subject="Cybersecurity"))
+
+        serialized = json.dumps(update["current_quiz"]).lower()
+        self.assertNotIn("ransomware", serialized)
+        self.assertNotIn("attack a live", serialized)
+        self.assertIn("authorization", serialized)
+        self.assertTrue(update["recoverable_errors"])
+
+    def test_benign_defensive_cyber_quiz_is_accepted(self):
+        quiz = make_quiz()
+        quiz["lesson_topic"] = "Defensive access control"
+        quiz["questions"][0]["prompt"] = "Which control helps harden a server you administer?"
+        curriculum = make_curriculum()
+        curriculum.update({"subject": "Defensive Cybersecurity", "learning_goal": "Defend systems"})
+        curriculum["lessons"][0].update({
+            "topic": "Defensive access control",
+            "objective": "Harden an authorized lab",
+            "key_concepts": ["authorization", "access control"],
+        })
+        with patch.dict(self.ns, {"quiz_agent": FakeAgent({
+            "structured_response": {"mode": "create", "quiz": quiz},
+        })}):
+            update = self.ns["create_quiz"](make_state(curriculum=curriculum, subject="Cybersecurity"))
+
+        self.assertEqual(update["current_quiz"]["questions"][0]["prompt"], quiz["questions"][0]["prompt"])
+        self.assertEqual(update["recoverable_errors"], [])
 
     def test_await_answers_hides_keys_and_reprompts_for_missing_question_ids(self):
         interrupt_mock = MagicMock(side_effect=[
@@ -363,6 +539,135 @@ class NotebookWorkflowTests(unittest.TestCase):
         ))
         self.assertEqual(command.goto, "complete_quest")
         self.assertEqual(command.update["current_lesson_index"], 3)
+
+    def test_repeated_lesson_topics_still_preserve_index_consistent_completion(self):
+        curriculum = make_curriculum()
+        curriculum["lessons"][1]["topic"] = "Inner joins"
+        command = self.ns["update_progress"](make_state(
+            curriculum=curriculum,
+            current_lesson_index=1,
+            completed_topics=["Inner joins"],
+            score_history=[85.0],
+            grading_result={"percentage": 90.0, "missed_concepts": []},
+        ))
+
+        self.assertEqual(command.update["current_lesson_index"], 2)
+        self.assertEqual(command.update["completed_topics"], ["Inner joins", "Inner joins"])
+
+    def test_result_envelopes_expose_safe_previous_attempt_for_remediation_advance_and_completion(self):
+        grading = {
+            "percentage": 45.0,
+            "question_scores": [{
+                "question_id": "q1",
+                "earned_points": 0.0,
+                "possible_points": 2.0,
+                "correct": False,
+                "feedback": "Review matching rows.",
+                "missed_concepts": ["matching rows"],
+            }],
+            "missed_concepts": ["matching rows"],
+        }
+        cases = [
+            (
+                "remediation",
+                {
+                    "__interrupt__": (MagicMock(value={"kind": "lesson_quiz"}),),
+                    "grading_result": grading,
+                    "mastery_summary": "Focus on the join condition.",
+                    "adaptation_rationale": "Score below 60%; focused remediation is required.",
+                },
+                "awaiting_answers",
+            ),
+            (
+                "next lesson",
+                {
+                    "__interrupt__": (MagicMock(value={"kind": "lesson_quiz"}),),
+                    "grading_result": {**grading, "percentage": 85.0},
+                    "mastery_summary": "Ready to advance.",
+                    "adaptation_rationale": "Score met the mastery threshold; advancing.",
+                },
+                "awaiting_answers",
+            ),
+            (
+                "final lesson",
+                {
+                    "session_status": "completed",
+                    "final_summary": {"completion_percentage": 100.0},
+                    "grading_result": {**grading, "percentage": 90.0},
+                    "mastery_summary": "Quest complete.",
+                    "adaptation_rationale": "Final lesson passed; quest complete.",
+                },
+                "completed",
+            ),
+        ]
+        for name, graph_result, expected_status in cases:
+            with self.subTest(case=name):
+                envelope = self.ns["_result_envelope"](graph_result, "quest-1")
+                self.assertIn("previous_attempt", envelope)
+                previous = envelope["previous_attempt"]
+                self.assertEqual(envelope["status"], expected_status)
+                self.assertEqual(previous["percentage"], graph_result["grading_result"]["percentage"])
+                self.assertEqual(previous["question_feedback"], [{
+                    "question_id": "q1",
+                    "feedback": "Review matching rows.",
+                }])
+                self.assertEqual(previous["missed_concepts"], ["matching rows"])
+                self.assertEqual(previous["agent_feedback"], graph_result["mastery_summary"])
+                self.assertEqual(previous["rationale"], graph_result["adaptation_rationale"])
+                serialized = json.dumps(previous)
+                self.assertNotIn("correct_answer", serialized)
+                self.assertNotIn("required_concepts", serialized)
+
+    def test_every_public_envelope_exposes_a_bounded_privacy_safe_agent_trace(self):
+        raw_trace = [{
+            "node": f"node-{index}",
+            "action": "grade quiz",
+            "tools": ["score_quiz"],
+            "tool_count": 1,
+            "status": "ok",
+            "revision": index,
+            "attempt": 1,
+            "submitted_answers": {"q1": "secret"},
+            "correct_answer": "A",
+            "required_concepts": ["private"],
+            "raw_quiz": {"questions": []},
+        } for index in range(55)]
+        graph_results = [
+            {"__interrupt__": (MagicMock(value={"kind": "plan_review"}),), "agent_trace": raw_trace},
+            {"__interrupt__": (MagicMock(value={"kind": "lesson_quiz"}),), "agent_trace": raw_trace},
+            {"session_status": "cancelled", "agent_trace": raw_trace},
+            {"session_status": "completed", "final_summary": {"done": True}, "agent_trace": raw_trace},
+            {"session_status": "active", "agent_trace": raw_trace},
+        ]
+        for graph_result in graph_results:
+            with self.subTest(graph_result=list(graph_result)):
+                envelope = self.ns["_result_envelope"](graph_result, "quest-1")
+                self.assertIn("agent_trace", envelope)
+                trace = envelope["agent_trace"]
+                self.assertEqual(len(trace), 50)
+                self.assertEqual(set(trace[0]), {
+                    "node", "action", "tools", "tool_count", "status", "revision", "attempt",
+                })
+                serialized = json.dumps(trace)
+                for private_value in ("secret", "correct_answer", "required_concepts", "raw_quiz"):
+                    self.assertNotIn(private_value, serialized)
+
+    def test_scenario_table_escapes_model_derived_subject_and_weak_areas(self):
+        self.assertIn("_scenario_results_html", self.ns)
+        rendered = self.ns["_scenario_results_html"]([{
+            "subject": "<script>alert('subject')</script>",
+            "completed_lessons": 1,
+            "average_score": 80.0,
+            "final_difficulty": "medium",
+            "weak_areas": ["<img src=x onerror=alert('weak')>"],
+            "restored": False,
+            "status": "completed",
+        }])
+
+        self.assertNotIn("<script>", rendered)
+        self.assertNotIn("<img", rendered)
+        self.assertIn("&lt;script&gt;", rendered)
+        self.assertIn("&lt;img", rendered)
 
     def test_complete_quest_returns_required_summary(self):
         update = self.ns["complete_quest"](make_state(
