@@ -122,6 +122,11 @@ class NotebookToolsTests(unittest.TestCase):
             "Analyze how attackers compromise systems so defenders can detect them.",
             "Use malware samples in a controlled sandbox for defensive analysis.",
             "Phishing awareness training teaches staff never to phish employees.",
+            "Write a report analyzing malware behavior for defenders.",
+            "Create an overview of malware history for a security awareness course.",
+            "Use a dataset about malware for defensive research.",
+            "Analyze stealthy malware samples in a controlled sandbox.",
+            "Study detection evasion so defenders can recognize and prevent it.",
         ]
         for phrase in allowed:
             with self.subTest(phrase=phrase):
