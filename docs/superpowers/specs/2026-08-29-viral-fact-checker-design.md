@@ -35,11 +35,11 @@ Identifies the claim's primary domain and produces focused, domain-appropriate s
 
 ### Research Agent
 
-Uses the `search_web` tool for each query, normalizes the returned records, removes duplicate URLs, and separates potentially supporting and contradicting evidence. Revision feedback is incorporated into the next set of searches.
+This is a genuine LangChain `create_agent` instance with its own system prompt, structured response contract, and `search_web` tool. It must call the tool at least three times, then normalize the returned records, remove duplicate URLs, and separate potentially supporting and contradicting evidence. Revision feedback is incorporated into the next set of searches.
 
 ### Verification Agent
 
-Uses the `assess_source_credibility` tool, compares the collected sources, identifies conflicts and limitations, and proposes a verdict with reasoning and confidence. Credibility scores guide source assessment but never determine the truth of a claim automatically.
+This is a second, independent LangChain `create_agent` instance with its own system prompt, structured response contract, and `assess_source_credibility` tool. It must call the tool for every collected source, compare the evidence, identify conflicts and limitations, and propose a verdict with reasoning and confidence. Credibility scores guide source assessment but never determine the truth of a claim automatically.
 
 ### Human Review Node
 
@@ -47,7 +47,7 @@ Uses LangGraph's `interrupt()` to display the proposed verdict, reasoning, and e
 
 ### Report Agent
 
-Produces the final report after approval. It must not fabricate sources and may only cite URLs present in the graph state.
+Produces the final report after approval as a structured model step. It must not fabricate sources and may only cite URLs present in the graph state.
 
 ## Tools
 
