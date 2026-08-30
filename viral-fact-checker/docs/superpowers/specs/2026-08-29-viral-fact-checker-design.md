@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Create `ViralFactChecker.ipynb`, a Google Colab notebook that demonstrates a stateful, sequential multi-agent fact-checking workflow with LangGraph and LangChain. The workflow accepts a viral claim, gathers live web evidence, assesses the evidence, pauses for human review, and produces a cited final report.
+Create `viral-fact-checker/ViralFactChecker.ipynb`, a Google Colab notebook that demonstrates a stateful, sequential multi-agent fact-checking workflow with LangGraph and LangChain. The workflow accepts a viral claim, gathers live web evidence, assesses the evidence, pauses for human review, and produces a cited final report.
 
-`Base_Notebook.ipynb` must not be modified. Its first two cells are the starting point for the new notebook's setup, but the setup is consolidated so every dependency is installed before cell 2 imports it. LangSmith imports, environment setup, datasets, and evaluations are removed because no LangSmith API key is available. OpenAI authentication continues to use Colab Secrets through `OPENAI_API_KEY`, with a working local `.env` fallback.
+The read-only `../Base_Notebook.ipynb` template must not be modified. Its first two cells are the starting point for the new notebook's setup, but the setup is consolidated so every dependency is installed before cell 2 imports it. LangSmith imports, environment setup, datasets, and evaluations are removed because no LangSmith API key is available. OpenAI authentication continues to use Colab Secrets through `OPENAI_API_KEY`, with a working local `.env` fallback.
 
 ## Scope
 
@@ -144,8 +144,8 @@ The test harness demonstrates immediate approval and feedback-driven revision. E
 
 ## Deliverables and Constraints
 
-- Create `ViralFactChecker.ipynb` in the workspace root.
-- Do not modify `Base_Notebook.ipynb`.
+- Keep `ViralFactChecker.ipynb` in the dedicated `viral-fact-checker` project directory.
+- Do not modify the workspace-level `Base_Notebook.ipynb` template.
 - Keep all credentials in Colab Secrets or environment variables.
 - Do not include LangSmith integration.
 - Include all required `pip install` commands in the notebook.

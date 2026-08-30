@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Create `ViralFactChecker.ipynb` in the workspace root.
+- Create `ViralFactChecker.ipynb` in the dedicated `viral-fact-checker` project directory.
 - Do not modify `Base_Notebook.ipynb`; its Git blob hash is `2489462bebb6c4f2cf779504f961534673f4559c`, which remains stable across Git line-ending conversion.
 - Reuse the first two base cells, removing only LangSmith-specific import and environment lines from cell 2.
 - Do not include any LangSmith integration or require a LangSmith API key.
@@ -55,7 +55,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$basePath = Join-Path $root "Base_Notebook.ipynb"
+$basePath = Join-Path (Split-Path -Parent $root) "Base_Notebook.ipynb"
 $targetPath = Join-Path $root "ViralFactChecker.ipynb"
 $expectedBaseGitHash = "2489462bebb6c4f2cf779504f961534673f4559c"
 
@@ -213,7 +213,7 @@ Expected: `PASS: Foundation notebook contract`.
 Run:
 
 ```powershell
-git hash-object .\Base_Notebook.ipynb
+git hash-object ..\Base_Notebook.ipynb
 Get-FileHash -Algorithm SHA256 .\ViralFactChecker.ipynb
 ```
 
@@ -410,10 +410,10 @@ Expected: `PASS: Complete notebook contract`.
 Run:
 
 ```powershell
-$base = Get-Content -Raw -Encoding UTF8 .\Base_Notebook.ipynb | ConvertFrom-Json
+$base = Get-Content -Raw -Encoding UTF8 ..\Base_Notebook.ipynb | ConvertFrom-Json
 $target = Get-Content -Raw -Encoding UTF8 .\ViralFactChecker.ipynb | ConvertFrom-Json
 "Base cells: $($base.cells.Count); target cells: $($target.cells.Count); nbformat: $($target.nbformat).$($target.nbformat_minor)"
-git hash-object .\Base_Notebook.ipynb
+git hash-object ..\Base_Notebook.ipynb
 Get-FileHash -Algorithm SHA256 .\ViralFactChecker.ipynb
 ```
 
@@ -454,7 +454,7 @@ Extract every code cell except shell-command cells beginning with `!`, concatena
 
 ```powershell
 Select-String -Path .\ViralFactChecker.ipynb -Pattern 'sk-[A-Za-z0-9_-]{16,}|LANGSMITH' -CaseSensitive:$false
-git hash-object .\Base_Notebook.ipynb
+git hash-object ..\Base_Notebook.ipynb
 ```
 
 Expected: no secret or LangSmith matches; the base Git blob remains `2489462bebb6c4f2cf779504f961534673f4559c`.

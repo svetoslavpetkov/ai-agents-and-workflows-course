@@ -4,9 +4,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
-$basePath = Join-Path $root "Base_Notebook.ipynb"
-$targetPath = Join-Path $root "ViralFactChecker.ipynb"
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$workspaceRoot = Split-Path -Parent $projectRoot
+$basePath = Join-Path $workspaceRoot "Base_Notebook.ipynb"
+$targetPath = Join-Path $projectRoot "ViralFactChecker.ipynb"
 $expectedBaseGitHash = "2489462bebb6c4f2cf779504f961534673f4559c"
 
 function Assert-True([bool]$Condition, [string]$Message) {
@@ -15,7 +16,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
     }
 }
 
-Assert-True ((git -C $root hash-object $basePath) -eq $expectedBaseGitHash) "Base_Notebook.ipynb changed"
+Assert-True ((git -C $workspaceRoot hash-object $basePath) -eq $expectedBaseGitHash) "Base_Notebook.ipynb changed"
 
 Assert-True (Test-Path -LiteralPath $targetPath) "ViralFactChecker.ipynb must exist"
 $targetRaw = Get-Content -Raw -Encoding UTF8 -LiteralPath $targetPath
