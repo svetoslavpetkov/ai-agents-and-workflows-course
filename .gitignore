@@ -2,3 +2,4 @@
 .worktrees/
 .venv/
 __pycache__/
+.superpowers
