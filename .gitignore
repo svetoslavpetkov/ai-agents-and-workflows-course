@@ -1,3 +1,4 @@
 .env
 .worktrees/
 .venv/
+__pycache__/

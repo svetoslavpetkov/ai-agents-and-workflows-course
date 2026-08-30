@@ -17,32 +17,25 @@ function Assert-True([bool]$Condition, [string]$Message) {
 
 Assert-True ((git -C $root hash-object $basePath) -eq $expectedBaseGitHash) "Base_Notebook.ipynb changed"
 
-$base = Get-Content -Raw -Encoding UTF8 -LiteralPath $basePath | ConvertFrom-Json
-$remove = @(
-    'from langsmith import Client as LangSmithClient',
-    'from langsmith.evaluation import evaluate',
-    'os.environ["LANGSMITH_TRACING"] = "true"',
-    'os.environ["LANGSMITH_API_KEY"] = get_secret("LANGSMITH_API_KEY")',
-    'os.environ["LANGSMITH_PROJECT"] = "Travel Consultant"'
-)
-$expectedCell2Lines = @(
-    $base.cells[1].source | Where-Object {
-        ($_.TrimEnd([char[]]"`r`n")) -notin $remove
-    }
-)
-$expectedCell2 = $expectedCell2Lines -join ""
-Assert-True ($expectedCell2 -notmatch '(?i)langsmith') "LangSmith removal list must cover every reference in copied cell 2"
-
 Assert-True (Test-Path -LiteralPath $targetPath) "ViralFactChecker.ipynb must exist"
 $targetRaw = Get-Content -Raw -Encoding UTF8 -LiteralPath $targetPath
 $target = $targetRaw | ConvertFrom-Json
 
-$baseCell1 = $base.cells[0].source -join ""
 $targetCell1 = $target.cells[0].source -join ""
-Assert-True ($baseCell1 -ceq $targetCell1) "Cell 1 must match the base source exactly"
+Assert-True ($targetCell1 -ceq '!pip install -q langchain langchain-openai ddgs python-dotenv') "Cell 1 must install every dependency before imports"
 
 $actualCell2 = $target.cells[1].source -join ""
-Assert-True ($expectedCell2 -ceq $actualCell2) "Cell 2 may differ only by LangSmith removals"
+foreach ($requiredImport in @(
+    'from pathlib import Path',
+    'from dotenv import load_dotenv',
+    'from ddgs import DDGS',
+    'from langgraph.graph import END, START, StateGraph'
+)) {
+    Assert-True ($actualCell2.Contains($requiredImport)) "Cell 2 missing bootstrap import: $requiredImport"
+}
+$cellIds = @($target.cells | ForEach-Object { $_.id })
+Assert-True ($cellIds -notcontains 'install-search') "The redundant search-install cell must be removed"
+Assert-True ($cellIds -notcontains 'factcheck-imports') "The redundant imports cell must be removed"
 
 Assert-True ($target.nbformat -eq 4 -and $target.nbformat_minor -eq 5) "Notebook must use nbformat 4.5"
 Assert-True ($targetRaw -notmatch '(?i)langsmith') "Notebook must not contain LangSmith"

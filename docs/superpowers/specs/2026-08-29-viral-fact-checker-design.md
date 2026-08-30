@@ -4,7 +4,7 @@
 
 Create `ViralFactChecker.ipynb`, a Google Colab notebook that demonstrates a stateful, sequential multi-agent fact-checking workflow with LangGraph and LangChain. The workflow accepts a viral claim, gathers live web evidence, assesses the evidence, pauses for human review, and produces a cited final report.
 
-`Base_Notebook.ipynb` must not be modified. The new notebook will reuse its first two cells, with the explicit exception that LangSmith imports, environment setup, datasets, and evaluations will be removed because no LangSmith API key is available. OpenAI authentication will continue to use Colab Secrets through `OPENAI_API_KEY`.
+`Base_Notebook.ipynb` must not be modified. Its first two cells are the starting point for the new notebook's setup, but the setup is consolidated so every dependency is installed before cell 2 imports it. LangSmith imports, environment setup, datasets, and evaluations are removed because no LangSmith API key is available. OpenAI authentication continues to use Colab Secrets through `OPENAI_API_KEY`, with a working local `.env` fallback.
 
 ## Scope
 
@@ -119,17 +119,16 @@ The report includes:
 
 ## Notebook Organization
 
-1. Reused base installation cell.
-2. Reused base imports and secret-loading cell with only LangSmith-specific code removed.
-3. Additional installation and imports for the key-free search client and explicit LangGraph graph API.
-4. Markdown scenario and architecture explanation.
-5. State and evidence model definitions.
-6. Search and credibility tools.
-7. Agent prompts and node functions.
-8. Graph assembly, memory, routing, and compilation.
-9. Core execution and resume helpers.
-10. Interactive approval example.
-11. Five executable test scenarios.
+1. Consolidated installation cell for LangChain, the key-free search client, and local `.env` support.
+2. Consolidated imports and secret-loading cell containing every name required during bootstrap.
+3. Markdown scenario and architecture explanation.
+4. State and evidence model definitions.
+5. Search and credibility tools.
+6. Agent prompts and node functions.
+7. Graph assembly, memory, routing, and compilation.
+8. Core execution and resume helpers.
+9. Interactive approval example.
+10. Five executable test scenarios.
 
 ## Test Scenarios
 

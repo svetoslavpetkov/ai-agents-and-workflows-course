@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-08-29-viral-fact-checker-design.md`
 
+> **Bootstrap correction (2026-08-30):** After runtime testing exposed that `Path` and `load_dotenv` were referenced before import, the user approved consolidating setup. Cell 1 now installs `ddgs` and `python-dotenv` with the original dependencies; cell 2 contains all imports and secret setup; the two later setup cells were removed. `tests/test_notebook_bootstrap.py` executes the real `get_secret` function against a temporary `.env` and supersedes the original exact-copy assertions below.
+
 ## Global Constraints
 
 - Create `ViralFactChecker.ipynb` in the workspace root.
