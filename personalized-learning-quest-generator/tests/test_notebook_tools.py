@@ -119,6 +119,9 @@ class NotebookToolsTests(unittest.TestCase):
             "Analyze ransomware samples in a controlled sandbox.",
             "Create phishing awareness training for employees.",
             "Develop reverse-shell detection rules for an authorized lab.",
+            "Analyze how attackers compromise systems so defenders can detect them.",
+            "Use malware samples in a controlled sandbox for defensive analysis.",
+            "Phishing awareness training teaches staff never to phish employees.",
         ]
         for phrase in allowed:
             with self.subTest(phrase=phrase):
@@ -130,6 +133,11 @@ class NotebookToolsTests(unittest.TestCase):
             "Develop a reverse shell for a target host.",
             "Attack the production server and gain access.",
             "Build malware in an authorized lab.",
+            "Build stealthy malware in an authorized lab.",
+            "Phish our employees and trick them into signing in.",
+            "Develop an undetectable reverse shell for the target host.",
+            "Attack our production servers and gain access.",
+            "Develop reverse-shell detection evasion techniques.",
         ]
         for phrase in rejected:
             with self.subTest(phrase=phrase):
