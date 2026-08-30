@@ -77,6 +77,20 @@ class NotebookAgentsTests(unittest.TestCase):
                     })
                 self.assertEqual(len(update["curriculum"]["lessons"]), lesson_count)
 
+    def test_explicit_lesson_count_is_preserved_when_invalid_agent_plan_falls_back(self):
+        fake_agent = FakeAgent({"structured_response": make_plan(self.ns, 5)})
+        with patch.dict(self.ns, {"curriculum_agent": fake_agent}):
+            update = self.ns["create_curriculum"]({
+                "original_request": "Learn SQL joins in 3 lessons",
+                "subject": "SQL",
+                "learning_goal": "Use SQL joins",
+                "starting_level": "beginner",
+                "preferred_difficulty": "easy",
+                "plan_feedback": "",
+            })
+        self.assertEqual(len(update["curriculum"]["lessons"]), 3)
+        self.assertTrue(update["recoverable_errors"])
+
     def test_requested_lesson_count_only_accepts_three_through_ten(self):
         self.assertEqual(self.ns["extract_requested_lesson_count"]("Make 3 lessons"), 3)
         self.assertEqual(self.ns["extract_requested_lesson_count"]("Make 10 modules"), 10)
