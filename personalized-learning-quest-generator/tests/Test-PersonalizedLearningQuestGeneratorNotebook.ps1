@@ -65,6 +65,19 @@ if ($Stage -eq "Complete") {
     foreach ($marker in @("build_demo_answers", "export_progress(", "import_progress(", '"decision": "approve"', '"decision": "revise"')) {
         Assert-True ($allSource.Contains($marker)) "Missing demonstration marker: $marker"
     }
+    $scenarioCell = @($target.cells | Where-Object { $_.id -eq "scenario-results" })
+    Assert-True ($scenarioCell.Count -eq 1) "Missing scenario results cell"
+    $scenarioSource = $scenarioCell[0].source -join ""
+    foreach ($scenario in @(
+        '{"request": "Teach me Python basics so I can write my first script.", "plan_decision": "approve", "performance": "strong"}',
+        '{"request": "Help me master SQL joins for analytics work.", "plan_decision": "revise", "feedback": "Add more practice comparing INNER and LEFT JOIN.", "performance": "partial"}',
+        '{"request": "Teach me defensive cybersecurity fundamentals.", "plan_decision": "approve", "performance": "weak_then_strong"}',
+        '{"request": "Improve my English grammar, especially articles.", "plan_decision": "approve", "performance": "partial"}',
+        '{"request": "Teach me machine-learning classification; I already know Python.", "plan_decision": "approve", "performance": "strong", "restore_after_first_lesson": True}'
+    )) {
+        Assert-True ($scenarioSource.Contains($scenario)) "Missing exact scenario mapping: $scenario"
+    }
+    Assert-True ($allSource.Contains("INTERACTIVE_PLAN_DECISION")) "Missing interactive plan selection"
 }
 
 Write-Host "PASS: $Stage notebook contract"

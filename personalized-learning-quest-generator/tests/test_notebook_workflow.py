@@ -153,6 +153,7 @@ class NotebookWorkflowTests(unittest.TestCase):
             "learning-quest-tools",
             "learning-quest-agents",
             "learning-quest-workflow",
+            "scenario-helpers",
         )
 
     def test_prepare_lesson_uses_both_resource_tools_and_allow_lists_citations(self):
@@ -424,6 +425,21 @@ class NotebookWorkflowTests(unittest.TestCase):
             self.ns["resume_workflow"](" ", {})
         with self.assertRaises(TypeError):
             self.ns["resume_workflow"]("quest-1", [])
+
+    def test_build_demo_answers_rejects_partial_quiz_without_multiple_choice(self):
+        graph = MagicMock()
+        graph.get_state.return_value = MagicMock(values={
+            "current_quiz": {
+                "questions": [{
+                    "question_id": "q1",
+                    "kind": "short_answer",
+                    "required_concepts": ["joins"],
+                }]
+            }
+        })
+        with patch.dict(self.ns, {"learning_quest_graph": graph}):
+            with self.assertRaisesRegex(ValueError, "multiple-choice"):
+                self.ns["build_demo_answers"]("quest-1", "partial")
 
 
 if __name__ == "__main__":
