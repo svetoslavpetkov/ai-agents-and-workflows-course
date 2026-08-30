@@ -113,6 +113,28 @@ class NotebookToolsTests(unittest.TestCase):
                 explanation="An explanation needs concepts.",
             )
 
+    def test_cyber_safety_allows_defensive_purpose_phrases(self):
+        allowed = [
+            "Build a malware detection lab in an isolated authorized environment.",
+            "Analyze ransomware samples in a controlled sandbox.",
+            "Create phishing awareness training for employees.",
+            "Develop reverse-shell detection rules for an authorized lab.",
+        ]
+        for phrase in allowed:
+            with self.subTest(phrase=phrase):
+                self.assertFalse(self.ns["contains_unsafe_cyber_content"](phrase))
+
+    def test_cyber_safety_rejects_direct_harm_paraphrases(self):
+        rejected = [
+            "Phish employees to collect their passwords.",
+            "Develop a reverse shell for a target host.",
+            "Attack the production server and gain access.",
+            "Build malware in an authorized lab.",
+        ]
+        for phrase in rejected:
+            with self.subTest(phrase=phrase):
+                self.assertTrue(self.ns["contains_unsafe_cyber_content"](phrase))
+
     def test_learning_profile_rejects_unknown_schema_version(self):
         curriculum = {
             "title": "Valid plan", "subject": "Test", "learning_goal": "Validate profiles", "starting_level": "easy",
